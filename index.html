@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Glitch</title>
+    <style>
+        /* --- Basic Setup & Fonts --- */
+        @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@500;700&display=swap');
+
+        :root {
+            --bg-color: #1a1a2e;
+            --container-color: #16213e;
+            --primary-accent: #0f3460;
+            --secondary-accent: #e94560;
+            --font-color: #dcdce0;
+            --shadow-color: rgba(0, 0, 0, 0.4);
+            --highlight-color: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Roboto Mono', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: var(--bg-color);
+            color: var(--font-color);
+            user-select: none; /* Prevents highlighting text during gameplay */
+            overflow: hidden;
+        }
+
+        /* --- Game Container --- */
+        .game-container {
+            width: 95vw;
+            height: 95vh;
+            max-width: 800px;
+            max-height: 800px;
+            background-color: var(--container-color);
+            border-radius: 20px;
+            box-shadow: 0 15px 30px var(--shadow-color);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        /* --- Header: Score & Level --- */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            font-size: clamp(1rem, 4vw, 1.5rem);
+            font-weight: 700;
+            padding: 0 10px;
+            border-bottom: 3px solid var(--primary-accent);
+            padding-bottom: 15px;
+        }
+
+        /* --- Timer Bar --- */
+        #timer-bar-container {
+            width: 100%;
+            height: 10px;
+            background-color: var(--primary-accent);
+            border-radius: 5px;
+            margin-top: 15px;
+            overflow: hidden;
+        }
+
+        #timer-bar {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #3498db, #2ecc71);
+            border-radius: 5px;
+            transition: width 0.1s linear, background 0.5s;
+        }
+
+        /* --- Game Grid --- */
+        #grid-container {
+            flex-grow: 1;
+            display: grid;
+            gap: 10px;
+            margin-top: 20px;
+            align-items: stretch;
+            justify-items: stretch;
+            min-height: 0;
+        }
+
+        /* --- Grid Item Animations --- */
+        @keyframes pop-in {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes pulse-border {
+            0% { box-shadow: 0 0 0 0px var(--highlight-color); }
+            100% { box-shadow: 0 0 0 5px rgba(255, 255, 255, 0); }
+        }
+
+        .grid-item {
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.1s ease-out, box-shadow 0.2s;
+            opacity: 0;
+            animation: pop-in 0.3s ease-out forwards;
+        }
+
+        .grid-item:hover {
+            transform: scale(1.08);
+            box-shadow: 0 0 15px var(--shadow-color);
+            z-index: 2;
+        }
+
+        /* --- Class to highlight the correct answer on game over --- */
+        .correct-highlight {
+            animation: pulse-border 1.5s infinite;
+            z-index: 3;
+            border: 2px solid var(--highlight-color);
+        }
+
+
+        /* --- Overlay Screens (Start/Game Over) --- */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(22, 33, 62, 0.85);
+            backdrop-filter: blur(5px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            z-index: 10;
+            transition: opacity 0.3s ease;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .overlay h1 {
+            font-size: clamp(2.5rem, 10vw, 5rem);
+            color: white;
+            text-shadow: 0 0 20px var(--secondary-accent);
+        }
+
+        .overlay p {
+            font-size: clamp(1rem, 4vw, 1.5rem);
+            margin-top: 10px;
+        }
+
+        .overlay button {
+            margin-top: 30px;
+            padding: 15px 35px;
+            font-family: 'Roboto Mono', monospace;
+            font-size: clamp(1rem, 4vw, 1.5rem);
+            font-weight: 700;
+            border: none;
+            border-radius: 10px;
+            background-color: var(--secondary-accent);
+            color: white;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .overlay button:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(233, 69, 96, 0.4);
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <div class="header">
+            <p>Score: <span id="score">0</span></p>
+            <p>Level: <span id="level">0</span></p>
+        </div>
+
+        <div id="timer-bar-container">
+            <div id="timer-bar"></div>
+        </div>
+
+        <div id="grid-container">
+            <!-- Grid items will be generated by JavaScript -->
+        </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div class="overlay" id="start-screen">
+        <h1>The Glitch</h1>
+        <p>Find the odd one out. Quickly.</p>
+        <button id="start-btn">Start Game</button>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div class="overlay hidden" id="game-over-screen">
+        <h1>Game Over</h1>
+        <p>Final Score: <span id="final-score">0</span></p>
+        <button id="play-again-btn">Play Again</button>
+    </div>
+
+    <script>
+        // --- DOM Elements ---
+        const scoreDisplay = document.getElementById('score');
+        const levelDisplay = document.getElementById('level');
+        const gridContainer = document.getElementById('grid-container');
+        const timerBar = document.getElementById('timer-bar');
+
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const startBtn = document.getElementById('start-btn');
+        const playAgainBtn = document.getElementById('play-again-btn');
+        const finalScoreDisplay = document.getElementById('final-score');
+
+        // --- Game State ---
+        let score = 0;
+        let level = 0;
+        let timerInterval;
+        let timeRemaining;
+        const INITIAL_TIME = 5000; // 5 seconds
+        let timeAllowed = INITIAL_TIME;
+
+        // --- Game Logic ---
+
+        function startGame() {
+            score = 0;
+            level = 0;
+            timeAllowed = INITIAL_TIME;
+
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+
+            // Ensure no lingering highlights from previous game
+            const oldCorrect = document.querySelector('.correct-highlight');
+            if (oldCorrect) {
+                oldCorrect.classList.remove('correct-highlight');
+            }
+
+            nextLevel();
+        }
+
+        function nextLevel() {
+            level++;
+            updateDisplay();
+
+            const gridSize = Math.min(10, Math.floor(level / 3) + 2);
+
+            // --- CHANGE 1: Increased Color Difference ---
+            // The difference now starts larger (25) and decreases more slowly.
+            // It's capped at a minimum difference of 5 (25 - 20).
+            const colorDifference = 25 - Math.min(20, level);
+
+            timeAllowed *= 0.985;
+
+            const baseHue = Math.random() * 360;
+            const baseColor = `hsl(${baseHue}, 80%, 50%)`;
+            const oddColor = `hsl(${baseHue}, 80%, ${50 + colorDifference}%)`;
+            const oddOneOutIndex = Math.floor(Math.random() * gridSize * gridSize);
+
+            gridContainer.innerHTML = '';
+            gridContainer.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+            gridContainer.style.gridTemplateRows = `repeat(${gridSize}, 1fr)`;
+
+            for (let i = 0; i < gridSize * gridSize; i++) {
+                const item = document.createElement('div');
+                item.classList.add('grid-item');
+
+                if (i === oddOneOutIndex) {
+                    item.style.backgroundColor = oddColor;
+                    item.dataset.correct = 'true';
+                } else {
+                    item.style.backgroundColor = baseColor;
+                }
+
+                item.style.animationDelay = `${i * 0.02}s`;
+                item.addEventListener('click', handleItemClick);
+                gridContainer.appendChild(item);
+            }
+
+            startTimer();
+        }
+
+        function handleItemClick(event) {
+            if (event.target.dataset.correct) {
+                score += 10;
+                clearInterval(timerInterval);
+                nextLevel();
+            } else {
+                endGame();
+            }
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timeRemaining = timeAllowed;
+
+            timerInterval = setInterval(() => {
+                timeRemaining -= 20;
+                const widthPercentage = (timeRemaining / timeAllowed) * 100;
+                timerBar.style.width = `${widthPercentage}%`;
+
+                if (widthPercentage < 25) {
+                    timerBar.style.background = 'linear-gradient(90deg, #e74c3c, #c0392b)';
+                } else if (widthPercentage < 50) {
+                    timerBar.style.background = 'linear-gradient(90deg, #f1c40f, #f39c12)';
+                } else {
+                    timerBar.style.background = 'linear-gradient(90deg, #3498db, #2ecc71)';
+                }
+
+                if (timeRemaining <= 0) {
+                    endGame();
+                }
+            }, 20);
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+
+            // --- CHANGE 2: Highlight Correct Answer ---
+            // Find the correct tile and add the highlight class to it.
+            const correctTile = document.querySelector('.grid-item[data-correct="true"]');
+            if (correctTile) {
+                correctTile.classList.add('correct-highlight');
+            }
+
+            finalScoreDisplay.textContent = score;
+            gameOverScreen.classList.remove('hidden');
+        }
+
+        function updateDisplay() {
+            scoreDisplay.textContent = score;
+            levelDisplay.textContent = level;
+        }
+
+        // --- Event Listeners ---
+        startBtn.addEventListener('click', startGame);
+        playAgainBtn.addEventListener('click', startGame);
+
+    </script>
+</body>
+</html>
